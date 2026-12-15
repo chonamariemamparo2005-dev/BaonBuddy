@@ -1,0 +1,56 @@
+PASS  Centavo precision
+PASS  Peso formatting
+PASS  Reject []
+PASS  Reject [0]
+PASS  Reject [-1]
+PASS  Reject [1.001]
+PASS  Reject [1,000]
+PASS  Reject [abc]
+PASS  Reject [1e4]
+PASS  Reject [1000000]
+PASS  Sunday belongs to same week
+PASS  New year boundary
+PASS  Local transport labels
+PASS  No partial-word matches
+PASS  Daily guide rounds down
+PASS  Sunday has one remaining day
+PASS  Largest category first
+PASS  Over budget never produces negative daily guide
+PASS  Serialization round trip
+PASS  Monday rolls forward allowance only
+PASS  Demo total and Tuesday pace
+PASS  Edit clears stale review
+PASS  Request uses JSON
+PASS  Language and key separation
+PASS  Review can focus only on active categories
+PASS  Complete fixture accepted
+PASS  Incomplete generation
+PASS  Unknown category
+PASS  No candidate
+PASS  Malformed response
+PASS  Repeated action
+PASS  Invented numeric balance
+PASS  Overlong AI sentence
+PASS  Local food and fare
+PASS  Missing focus
+PASS  Conversation and review survive a restart
+PASS  Follow-up uses alternating user and model turns
+PASS  Filipino preference and current history included
+PASS  Delete Food, restart, keep just the fare
+PASS  Deleted category absent from entire new review request
+PASS  Delete invalidates saved review and chat across restart
+PASS  Follow-up has no deleted data
+PASS  Chat displays correct remaining pesos after deletion
+PASS  Breakdown lists only active categories
+PASS  Chat rejects unsupported claim: Reduce your food spending.
+PASS  Chat rejects unsupported claim: Magtipid sa pagkain.
+PASS  Chat rejects unsupported claim: You spent 999.
+PASS  Review rejects absent category or advice
+PASS  Review rejects absent category or advice
+PASS  Review rejects absent category or advice
+PASS  Only six complete exchanges retained
+PASS  New day starts fresh
+PASS  Deleting last purchase disables review
+PASS  Chat available with no expenses and no old messages
+PASS  Quota, key and server messages
+55 host checks passed. Fixtures only. Device and live Gemini require separate tests.

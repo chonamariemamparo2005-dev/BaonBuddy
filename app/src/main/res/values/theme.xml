@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">BaonBuddy</string>
+    <style name="BaonTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F6F7F2</item>
+        <item name="android:colorAccent">#11604D</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:statusBarColor">#F6F7F2</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+    <color name="pine">#103F37</color>
+</resources>

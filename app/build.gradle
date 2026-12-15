@@ -1,0 +1,38 @@
+plugins { id 'com.android.application' }
+
+// Read just the project-root setting. Never print credentials or copy the file into assets.
+def envText = providers.fileContents(rootProject.layout.projectDirectory.file('.env')).asText.getOrElse('')
+def keyLine = envText.replace('\uFEFF', '').readLines().find { it ==~ /\s*GEMINI_API_KEY\s*=.*/ }
+def debugKey = keyLine == null ? '' : keyLine.substring(keyLine.indexOf('=') + 1).trim()
+if (debugKey.size() >= 2 && (debugKey.charAt(0) in ['"' as char, "'" as char]) &&
+        debugKey.charAt(0) == debugKey.charAt(debugKey.size() - 1)) {
+    debugKey = debugKey.substring(1, debugKey.size() - 1)
+}
+if (debugKey && !(debugKey ==~ /[a-zA-Z0-9_.-]{16,300}/)) {
+    throw new GradleException('Check GEMINI_API_KEY in the root .env. Use a single key without spaces, or leave it blank.')
+}
+
+android {
+    namespace 'ph.edu.itmsd.mobile'
+    compileSdk 35
+    buildFeatures { buildConfig = true }
+    buildTypes {
+        debug {
+            buildConfigField 'String', 'GEMINI_API_KEY', '"' + debugKey + '"'
+        }
+        release {
+            buildConfigField 'String', 'GEMINI_API_KEY', '""'
+        }
+    }
+    defaultConfig {
+        applicationId "ph.edu.itmsd.mobile"
+        minSdk 26
+        targetSdk 35
+        versionCode 2
+        versionName "1.1"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

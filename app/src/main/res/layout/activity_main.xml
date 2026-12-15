@@ -1,0 +1,21 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center_horizontal">
+    <LinearLayout android:id="@+id/header" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:gravity="center_vertical"/>
+    <LinearLayout android:id="@+id/coachTabs" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="horizontal"
+        android:paddingLeft="20dp" android:paddingRight="20dp" android:paddingBottom="8dp"
+        android:visibility="gone"/>
+    <ScrollView android:id="@+id/scroll" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true"
+        android:scrollbars="none">
+        <LinearLayout android:id="@+id/content" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical"
+            android:paddingLeft="20dp" android:paddingRight="20dp" android:paddingBottom="20dp"/>
+    </ScrollView>
+    <LinearLayout android:id="@+id/actions" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="vertical"/>
+    <LinearLayout android:id="@+id/tabs" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:background="#FFFFFF" android:gravity="center_vertical"/>
+</LinearLayout>
