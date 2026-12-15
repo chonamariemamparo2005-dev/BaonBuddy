@@ -8,7 +8,7 @@ $cp="$JsonJar;$Sdk\platforms\android-35\android.jar"
 $src = Join-Path $PSScriptRoot '..\app\src\main\java\ph\edu\itmsd\mobile'
 $out = Join-Path $PSScriptRoot '..\build\checks'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
-& "$env:JAVA_HOME\bin\javac.exe" -encoding UTF-8 -cp $cp -d $out "$PSScriptRoot\Checks.java" "$src\Ledger.java" "$src\WeekStore.java" "$src\Coach.java"
+& "$env:JAVA_HOME\bin\javac.exe" -encoding UTF-8 -cp $cp -d $out "$PSScriptRoot\Checks.java" "$src\Passwords.java" "$src\Ledger.java" "$src\WeekStore.java" "$src\Coach.java"
 if ($LASTEXITCODE) { throw 'Compilation failed.' }
 & "$env:JAVA_HOME\bin\java.exe" '-Dfile.encoding=UTF-8' -cp "$out;$cp" ph.edu.itmsd.mobile.Checks
 if ($LASTEXITCODE) { throw 'Verification failed.' }

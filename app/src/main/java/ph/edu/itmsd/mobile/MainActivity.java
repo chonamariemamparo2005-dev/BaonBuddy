@@ -20,7 +20,11 @@ public final class MainActivity extends Ui {
     private int page,origin,editing=-1,job;
     private boolean demo,busy,offline;
     private LocalDate today,date,history;
-    private SharedPreferences prefs,data;
+    private SharedPreferences prefs;
+    private BaonDatabase db;
+    private BaonDatabase.Account account;
+    private BaonDatabase.Store data;
+    private LoginScreen login;
     private WeekStore week;
     private Ledger book;
     private Vault vault;
@@ -32,11 +36,27 @@ public final class MainActivity extends Ui {
     @Override protected void onCreate(Bundle saved){
         super.onCreate(saved);
         init();
-        prefs=getSharedPreferences("options",MODE_PRIVATE);
-        vault=new Vault(getSharedPreferences("vault",MODE_PRIVATE));
+        db=BaonDatabase.get(this);
+        if(Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,this::back);
+        BaonDatabase.Account retained=(BaonDatabase.Account)getLastNonConfigurationInstance();
+        if(retained==null){
+            login=new LoginScreen(this,db);
+            login.show(saved!=null&&saved.getBoolean("signup"));
+        }else enter(retained,saved);
+    }
+    // Keep the session across rotation only. A cold start always requires credentials.
+    @Override public Object onRetainNonConfigurationInstance(){return account;}
+    @Override protected void onActivityResult(int request,int result,Intent intent){
+        super.onActivityResult(request,result,intent);
+        if(request==LoginScreen.UNLOCK&&login!=null)login.unlocked(result==RESULT_OK);
+    }
+    void enter(BaonDatabase.Account user,Bundle saved){
+        login=null;account=user;
+        prefs=getSharedPreferences(user.namespace("options"),MODE_PRIVATE);
+        vault=new Vault(getSharedPreferences(user.namespace("vault"),MODE_PRIVATE));
         demo=prefs.getBoolean("demo",false);
         load();
-        if(saved!=null && today.toString().equals(saved.getString("today")) && demo==saved.getBoolean("demo")){
+        if(saved!=null && saved.getLong("owner")==user.id && today.toString().equals(saved.getString("today")) && demo==saved.getBoolean("demo")){
             page=saved.getInt("page"); origin=saved.getInt("origin"); editing=saved.getInt("editing");
             date=LocalDate.parse(saved.getString("date"));history=LocalDate.parse(saved.getString("history"));
             offline=saved.getBoolean("offline");
@@ -44,7 +64,6 @@ public final class MainActivity extends Ui {
             selectedCategory=saved.getInt("category",-1);
             if(saved.getBoolean("busy"))error="Request interrupted. Try again.";
         }
-        if(Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,this::back);
         draw();
         if(saved!=null && (page==FORM||page==BUDGET)){
             amountField.setText(saved.getString("amount",""));
@@ -53,6 +72,8 @@ public final class MainActivity extends Ui {
     }
     @Override protected void onSaveInstanceState(Bundle out){
         super.onSaveInstanceState(out);
+        if(account==null){out.putBoolean("signup",login.signup);return;}
+        out.putLong("owner",account.id);
         out.putBoolean("chatMode",chatMode);out.putString("draft",draft);out.putInt("category",selectedCategory);
         out.putString("today",today.toString());out.putBoolean("demo",demo);out.putInt("page",page);
         out.putInt("origin",origin);out.putInt("editing",editing);out.putString("date",date.toString());
@@ -60,22 +81,32 @@ public final class MainActivity extends Ui {
         if(page==FORM||page==BUDGET)out.putString("amount",value(amountField));
         if(page==FORM)out.putString("name",value(nameField));
     }
-    @Override protected void onResume(){super.onResume();fresh();}
+    @Override protected void onResume(){super.onResume();if(account!=null)fresh();}
     @Override protected void onDestroy(){job++;super.onDestroy();}
     @Override public void onBackPressed(){back();}
+    private void logout(){
+        invalidateReview();
+        account=null;data=null;week=null;book=null;vault=null;prefs=null;
+        nameField=amountField=null;
+        draft="";demo=false;chatMode=true;selectedCategory=editing=-1;origin=page=HOME;
+        login=new LoginScreen(this,db);
+        login.show(false);
+    }
     private void back(){
+        if(account==null){login.back();return;}
         if(page>=FORM)go(origin);
         else if(page!=HOME)go(HOME);
         else finish();
     }
     private void load(){
         today=date=LocalDate.now();
-        data=getSharedPreferences(demo?"example":"personal",MODE_PRIVATE);
+        data=db.records(account,demo);
         week=new WeekStore(data,today,demo);book=week.ledger;history=week.start;
         page=HOME;editing=-1;chatMode=true;draft="";invalidateReview();
     }
     private void invalidateReview(){job++;busy=false;error="";offline=false;}
     private boolean fresh(){
+        if(account==null)return false;
         if(LocalDate.now().equals(today))return true;
         load();draw();toast("A new day has started. Totals refreshed.");return false;
     }
@@ -480,11 +511,12 @@ public final class MainActivity extends Ui {
     }
     private void requestGemini(JSONObject payload,boolean chat){
         final int id=++job;
+        final Vault requestVault=vault;
         final Set<String> active=new HashSet<>(book.totals().keySet());
         busy=true;offline=false;error="";draw();
         new Thread(()->{
             try{
-                String token=usesProjectKey()?BuildConfig.GEMINI_API_KEY:vault.read();
+                String token=usesProjectKey()?BuildConfig.GEMINI_API_KEY:requestVault.read();
                 JSONObject result=Coach.run(token,payload,active,chat);
                 runOnUiThread(()->finishRequest(id,chat,result,""));
             }catch(Coach.Failure problem){runOnUiThread(()->finishRequest(id,chat,null,problem.getMessage()));}
@@ -508,12 +540,19 @@ public final class MainActivity extends Ui {
         if(page==COACH)draw();
     }
     private void settings(){
+        if(!demo){
+            LinearLayout profile=card(body,MINT,6);
+            txt(profile,"Signed in on this phone",14,GREEN,true,0);
+            txt(profile,account.email,17,PINE,true,6);
+            button(profile,"Log out",WHITE,PINE,this::logout);
+            button(profile,"Explore demo",PINE,WHITE,()->mode(true));
+        }
         section("This week");
         button(body,"Allowance  ·  "+money(book.budget),WHITE,PINE,()->go(BUDGET));
         section("Gemini");
         if(demo){
             note(body,"Live requests are disabled while you explore demo data.");
-            button(body,"Reset demo expenses",WHITE,PINE,()->{data.edit().clear().apply();load();draw();});
+            button(body,"Reset demo expenses",WHITE,PINE,()->{data.clear();load();draw();});
         }else{
             if(usesProjectKey()){
                 LinearLayout source=card(body,MINT,12);
@@ -531,15 +570,18 @@ public final class MainActivity extends Ui {
             });
             note(body,"Use English or Filipino for Gemini chat and reviews.");
         }
-        section("Demo mode");
-        note(body,"The sample week is saved separately. Offline suggestions use rules and never call Gemini.");
-        button(body,demo?"Exit demo":"Explore demo",MINT,PINE,()->mode(!demo));
+        if(demo){
+            section("Demo mode");
+            note(body,"The sample week is saved separately. Offline suggestions use rules and never call Gemini.");
+            button(body,"Exit demo",MINT,PINE,()->mode(false));
+            button(body,"Log out",WHITE,PINE,this::logout);
+        }
         section("Your data");
         note(body,"Records stay on this device. Chat and weekly reviews send your current week to Gemini. Chat also sends recent messages. Uninstalling clears local records.");
         if(!demo)button(body,"Erase personal records",PEACH,RED,()->new AlertDialog.Builder(this)
-            .setTitle("Erase all personal weeks?").setMessage("This permanently deletes all personal expenses, allowances and reviews on this phone. Your Gemini key stays saved.")
-            .setNegativeButton("Cancel",null).setPositiveButton("Erase",(d,i)->{data.edit().clear().apply();load();draw();}).show());
-        note(body,"BaonBuddy  ·  1.1   /   ITMSD 1");
+            .setTitle("Erase all personal weeks?").setMessage("This deletes your account’s expenses, allowances, chats and reviews. Your account, Gemini key and other users’ records stay on this phone.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Erase",(d,i)->{data.clear();load();draw();}).show());
+        note(body,"BaonBuddy  ·  1.2   /   ITMSD 1");
     }
     private void key(){
         LinearLayout help=card(body,MINT,6);

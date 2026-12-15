@@ -1,35 +1,26 @@
 package ph.edu.itmsd.mobile;
 
-import java.lang.reflect.Proxy;
 import java.time.LocalDate;
 import java.util.*;
 import org.json.*;
-import android.content.SharedPreferences;
 import static ph.edu.itmsd.mobile.Ledger.*;
 
-/** Host-side tests. Uses Android interfaces with an in-memory preferences double. */
+/** Host-side tests. Uses an in-memory store for serialized weeks. */
 public final class Checks {
     static int passed=0;
     static void check(boolean condition,String name){
         if(!condition)throw new AssertionError(name);
         System.out.println("PASS  "+name);passed++;
     }
-    static SharedPreferences fakePrefs(){
-        Map<String,Object> values=new HashMap<>();
-        ClassLoader loader=Checks.class.getClassLoader();
-        Object editor=Proxy.newProxyInstance(loader,new Class<?>[]{SharedPreferences.Editor.class},(p,m,a)->{
-            if(m.getName().startsWith("put")){values.put((String)a[0],a[1]);return p;}
-            if(m.getName().equals("apply"))return null;
-            throw new UnsupportedOperationException(m.getName());
-        });
-        return (SharedPreferences)Proxy.newProxyInstance(loader,new Class<?>[]{SharedPreferences.class},(p,m,a)->{
-            switch(m.getName()){
-                case "edit":return editor;
-                case "getAll":return values;
-                case "getLong":case "getString":return values.getOrDefault((String)a[0],a[1]);
-                default:throw new UnsupportedOperationException(m.getName());
-            }
-        });
+    static WeekStore.Storage memory(){
+        return new WeekStore.Storage(){
+            final Map<String,String> weeks=new HashMap<>();
+            long budget;
+            public String read(String key){return weeks.get(key);}
+            public long allowance(){return budget;}
+            public Iterable<String> keys(){return weeks.keySet();}
+            public void write(String key,String document,long cents){weeks.put(key,document);budget=cents;}
+        };
     }
     static String reply(JSONObject data) throws Exception {
         JSONObject parts=new JSONObject().put("parts",new JSONArray().put(new JSONObject().put("text",data.toString())));
@@ -41,6 +32,15 @@ public final class Checks {
         catch(JSONException expected){check(true,title);}
     }
     public static void main(String[] args) throws Exception {
+        check(Passwords.normalize("  BO@Example.com ").equals("bo@example.com"),"Email normalization");
+        check(!Passwords.valid("short".toCharArray())&&!Passwords.valid("         ".toCharArray())
+            && !Passwords.valid(new char[129]),"Reject short, blank and oversized passwords");
+        char[] pass=" Sample pass! ".toCharArray();
+        byte[] salt=Passwords.salt(),second=Passwords.salt();
+        byte[] verifier=Passwords.derive(pass,salt,Passwords.ROUNDS);
+        check(Passwords.valid(pass)&&Passwords.matches(pass,salt,Passwords.ROUNDS,verifier),"Correct password including spaces");
+        check(!Passwords.matches("Sample pass!".toCharArray(),salt,Passwords.ROUNDS,verifier),"Wrong password rejected");
+        check(!Arrays.equals(salt,second)&&!Passwords.matches(pass,second,Passwords.ROUNDS,verifier),"Unique account salts");
         check(amount("9.30")==930&&amount("0.01")==1&&amount("1,5")==150,"Centavo precision");
         check(money(100001).equals("₱1,000.01")&&money(120000).equals("₱1,200"),"Peso formatting");
         for(String bad:new String[]{"","0","-1","1.001","1,000","abc","1e4","1000000"}){
@@ -51,7 +51,7 @@ public final class Checks {
         check(monday(LocalDate.of(2027,1,1)).equals(LocalDate.of(2026,12,28)),"New year boundary");
         check(guess("Jeepney fare").equals("Transport")&&guess("Pamasahe").equals("Transport"),"Local transport labels");
         check(guess("sprint").equals("Other"),"No partial-word matches");
-        SharedPreferences prefs=fakePrefs();
+        WeekStore.Storage prefs=memory();
         WeekStore w=new WeekStore(prefs,tue,false);
         Ledger l=w.ledger;l.budget=150000;
         l.items.add(new Entry("Coffee",4200,tue,"Food"));
@@ -65,7 +65,7 @@ public final class Checks {
         check(again.ledger.spent()==6200&&again.ledger.budget==150000,"Serialization round trip");
         WeekStore next=new WeekStore(prefs,tue.plusWeeks(1),false);
         check(next.ledger.spent()==0&&next.ledger.budget==150000&&next.weeks().size()==2,"Monday rolls forward allowance only");
-        WeekStore demo=new WeekStore(fakePrefs(),tue,true);
+        WeekStore demo=new WeekStore(memory(),tue,true);
         check(demo.ledger.spent()==42500&&demo.ledger.daily(tue)==17916,"Demo total and Tuesday pace");
         w.review="stale";w.changed();check(w.review.isEmpty(),"Edit clears stale review");
         JSONObject req=Coach.request(l,tue,true);

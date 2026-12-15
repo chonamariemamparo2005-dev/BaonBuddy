@@ -1,3 +1,8 @@
+PASS  Email normalization
+PASS  Reject short, blank and oversized passwords
+PASS  Correct password including spaces
+PASS  Wrong password rejected
+PASS  Unique account salts
 PASS  Centavo precision
 PASS  Peso formatting
 PASS  Reject []
@@ -53,4 +58,17 @@ PASS  New day starts fresh
 PASS  Deleting last purchase disables review
 PASS  Chat available with no expenses and no old messages
 PASS  Quota, key and server messages
-55 host checks passed. Fixtures only. Device and live Gemini require separate tests.
+60 host checks passed. Fixtures only. Device and live Gemini require separate tests.
+PASS  Unconfirmed import rolls back both account and data
+PASS  Import committed once
+PASS  Old purchase and allowance migrated
+PASS  Duplicate signup rejected
+PASS  Incorrect login rejected
+PASS  Correct login accepted
+PASS  Independent settings and device key namespaces
+PASS  Second account starts empty
+PASS  Two users and demo share a week without collisions
+PASS  Chat retained on login after demo reset
+PASS  Week history and rollover isolated
+PASS  Clearing one user preserves the other
+12 SQLite checks passed using host adapters.

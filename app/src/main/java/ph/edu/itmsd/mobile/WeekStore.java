@@ -1,27 +1,32 @@
 package ph.edu.itmsd.mobile;
 
-import android.content.SharedPreferences;
 import java.time.LocalDate;
 import java.util.*;
 import org.json.*;
 
-/** One private document per Monday. Demo uses an entirely separate preferences file. */
+/** One document per Monday within the active account and mode. */
 final class WeekStore {
-    private final SharedPreferences prefs;
+    interface Storage {
+        String read(String monday);
+        long allowance();
+        Iterable<String> keys();
+        void write(String monday,String document,long cents);
+    }
+    private final Storage storage;
     final LocalDate start;
     final Ledger ledger=new Ledger();
     String review="",reviewDay="";
     final List<String> chat=new ArrayList<>();
     private String chatDay="";
-    WeekStore(SharedPreferences prefs,LocalDate day,boolean demo){
-        this(prefs,day,demo,false);
+    WeekStore(Storage storage,LocalDate day,boolean demo){
+        this(storage,day,demo,false);
     }
-    WeekStore(SharedPreferences prefs,LocalDate day,boolean demo,boolean archived){
-        this.prefs=prefs;
+    WeekStore(Storage storage,LocalDate day,boolean demo,boolean archived){
+        this.storage=storage;
         start=Ledger.monday(day);
-        String raw=prefs.getString(start.toString(),null);
+        String raw=storage.read(start.toString());
         if(raw==null){
-            ledger.budget=prefs.getLong("allowance",0);
+            ledger.budget=storage.allowance();
             if(demo){
                 ledger.budget=150000;
                 sample("Chicken rice",8500,day);
@@ -65,7 +70,7 @@ final class WeekStore {
     List<LocalDate> weeks(){
         List<LocalDate> dates=new ArrayList<>();
         dates.add(start);
-        for(String key:prefs.getAll().keySet())if(key.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")&&!key.equals(start.toString()))
+        for(String key:storage.keys())if(key.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")&&!key.equals(start.toString()))
             dates.add(LocalDate.parse(key));
         dates.sort(Collections.reverseOrder());
         return dates;
@@ -95,7 +100,7 @@ final class WeekStore {
             JSONObject obj=new JSONObject().put("format",2).put("budget",ledger.budget).put("entries",es)
                 .put("chat",new JSONArray(chat)).put("chatDay",chatDay)
                 .put("review",review).put("day",reviewDay);
-            prefs.edit().putString(start.toString(),obj.toString()).putLong("allowance",ledger.budget).apply();
+            storage.write(start.toString(),obj.toString(),ledger.budget);
         } catch(JSONException impossible){throw new IllegalStateException(impossible);}
     }
 }
